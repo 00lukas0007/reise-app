@@ -153,3 +153,4 @@ input:not([type=checkbox]),textarea{width:100%;background:var(--card);border:0;b
 
 #maptools [aria-pressed=true]{background:var(--btn);color:#fff}
 #mapmsg input{width:100%;height:46px;border:0;border-radius:14px;background:var(--fill);padding:0 14px;margin:14px 0 10px;font-size:16px}#mapmsg .card>*{pointer-events:auto}
+.me{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2}.me i{position:absolute;border-radius:50%;background:#0a7cff26;border:1px solid #0a7cff55}.me b{position:absolute;left:-11px;top:-11px;width:22px;height:22px;border-radius:50%;background:#0a7cff;border:3.5px solid #fff;box-shadow:0 1px 6px #0006}.me b::before{content:"";position:absolute;inset:-3.5px;border-radius:50%;background:#0a7cff;z-index:-1;animation:me 2.4s ease-out infinite}@keyframes me{from{transform:scale(1);opacity:.5}to{transform:scale(2.6);opacity:0}}@media(prefers-reduced-motion:reduce){.me b::before{animation:none}}

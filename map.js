@@ -15,6 +15,7 @@ class TripMap {
     m.addControl(new mapboxgl.AttributionControl({ compact: true }), 'bottom-left');
     m.setPadding({ top: 96, bottom: 130, left: 0, right: 0 });
     m.getCanvasContainer().append(this.pins);
+    this.meEl = document.createElement('div'); this.meEl.className = 'me'; this.meEl.hidden = true; this.meEl.innerHTML = '<i></i><b></b>'; m.getCanvasContainer().append(this.meEl);
     m.getCanvas().setAttribute('aria-label', 'Karte der Reise. Mit Pfeiltasten verschieben, mit Plus und Minus zoomen.');
     m.on('style.load', () => this.layers()); m.on('render', () => this.paint()); m.on('zoom', () => this.roads());
     m.on('moveend', () => this.where()); m.on('click', e => { if (e.originalEvent.target == m.getCanvas()) this.onTap?.(); });
@@ -75,11 +76,19 @@ class TripMap {
     this.an = requestAnimationFrame(step);
   }
   step(n) { this.stop(); this.m.easeTo({ zoom: this.m.getZoom() + n * 1.25, duration: 350 }); }
+  // ---- Eigener Standort: bleibt auf dem Gerät und wird nur bei offener Karte abgefragt
+  track(on) {
+    const g = navigator.geolocation; if (!g) { this.meErr = 'none'; return; }
+    if (!on) { if (this.wid != null) g.clearWatch(this.wid); this.wid = null; return; } if (this.wid != null) return;
+    this.wid = g.watchPosition(p => { this.meErr = ''; this.me = { ll: [p.coords.longitude, p.coords.latitude], r: p.coords.accuracy }; this.paint(); if (this.want) this.toMe(); }, e => { if (e.code == 1) { this.meErr = 'deny'; this.me = null; this.track(false); this.paint(); } else this.meErr = this.me ? '' : 'wait'; if (this.want && this.meErr) { this.want = false; this.onMe?.(this.meErr); } }, { enableHighAccuracy: true, maximumAge: 15000, timeout: 20000 });
+  }
+  toMe() { if (!this.me) { this.want = true; this.track(false); this.track(true); if (this.meErr == 'none') { this.want = false; this.onMe?.('none'); return true; } return false; } this.want = false; this.stop(); const v = this.at(this.me.ll, 14.8), far = mapboxgl.LngLat.convert(this.me.ll).distanceTo(this.m.getCenter()) > 3e4; if (calm()) this.jump(v); else if (far) this.m.flyTo({ ...v, duration: 2600, curve: 1.3 }); else this.fly(v); return true; }
   // ---- Pins
   xy(ll) { const p = this.m.project(ll); return [p.x, p.y]; }
   paint() {
     const m = this.m, w = this.el.clientWidth, h = this.el.clientHeight, z = m.getZoom(), T = this.trav, mid = m.getCenter(); if (!w) return;
     const veh = this.veh; if (veh) { veh.hidden = !T?.show; if (T?.show) { const [p, q, o] = [T.p, T.q, T.o].map(x => this.xy(lngLat(x))); veh.style.transform = `translate(${p[0]}px,${p[1]}px)`; veh.firstChild.style.transform = T.icon == 'plane' ? `rotate(${Math.atan2(q[1] - o[1], q[0] - o[0]) * 180 / Math.PI + 45}deg)` : ''; } }
+    const E = this.meEl, me = this.me; { let on = !!me && (z > 5 || mid.distanceTo(mapboxgl.LngLat.convert(me.ll)) < 8.5e6); if (on) { const p = this.xy(me.ll), r = Math.min(600, me.r / (40075016 * Math.cos(me.ll[1] * Math.PI / 180) / (512 * 2 ** z))); E.style.transform = `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px)`; E.firstChild.style.cssText = r > 14 ? `width:${2 * r}px;height:${2 * r}px;margin:${-r}px` : 'display:none'; } E.hidden = !on; }
     const boxes = [], hit = (a, b, c, e) => boxes.some(r => a < r[2] && c > r[0] && b < r[3] && e > r[1]), full = [], seen = [];
     for (const k of this.marks) {
       let vis = k.city ? z > NEAR : z <= NEAR && !T?.show, p; if (vis && z < 5) vis = mid.distanceTo(mapboxgl.LngLat.convert(k.ll)) < 8.5e6; // Rückseite der Kugel
