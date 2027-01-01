@@ -119,13 +119,13 @@ R.kalender = () => {
 };
 
 // ---------- Aktivitäten ----------
+const aMenu = on => { const m = $('#aplaces'); if (!m) return; m.classList.toggle('on', on); m.inert = !on; const b = $('[data-do=aplaces]'); b.setAttribute('aria-expanded', on); if (on) m.querySelector('[aria-checked=true]')?.focus({ preventScroll: true }); else if (m.contains(document.activeElement)) b.focus(); };
 const chip = (on, act, id, t, i) => `<button class="chip" aria-pressed="${!!on}" data-do="${act}" data-id="${id}">${i ? ic(i) : ''}${esc(t)}</button>`;
 R.aktivitaeten = () => {
   const f = S.f, L = acts().filter(a => (f.c == 'all' || a.c == f.c) && (!f.rain || a.rain) && (!f.open || isOpen(a)) && (!f.free || a.p === 0)), filt = f.rain || f.open || f.free;
   const secs = rubs().map(r => [r, L.filter(a => a.r == r.id)]).filter(([r, l]) => l.length || (!filt && (f.c == 'all' || S.rub.includes(r))));
   const pos = {}; $$('#v-aktivitaeten .tiles,#v-aktivitaeten .chips').forEach(x => pos[x.dataset.k] = x.scrollLeft);
-  $('#v-aktivitaeten').innerHTML = `<div class="in"><div class="top"><h1>Aktivitäten</h1><button class="round" data-do="newrub" aria-label="Neue Rubrik">${ic('plus')}</button></div>
-  <div class="chips" data-k="c" style="margin-bottom:8px">${[['all', 'Alle Orte'], ...['cnx', 'pai', 'rep', 'tao'].map(c => [c, CITY[c].n])].map(([c, n]) => chip(f.c == c, 'fc', c, n)).join('')}</div>
+  $('#v-aktivitaeten').innerHTML = `<div class="in"><div class="top"><div class="grow"><h1>Aktivitäten</h1><p class="sub">${f.c == 'all' ? 'Alle Orte' : CITY[f.c].n}</p></div><button class="round" data-do="aplaces" aria-label="Ort wechseln" aria-expanded="false">${ic('plane')}</button><button class="round" data-do="newrub" aria-label="Neue Rubrik">${ic('plus')}</button><div id="aplaces" class="pmenu" role="menu" aria-label="Ort wechseln" inert>${['all', ...['cnx', 'pai', 'rep', 'tao', 'bkk'].filter(c => c != 'bkk' || f.c == c || acts().some(a => a.c == c))].map(c => { const n = acts().filter(a => c == 'all' || a.c == c).length; return `<button role="menuitemradio" aria-checked="${f.c == c}" data-do="fc" data-id="${c}"><span class="grow"><b>${c == 'all' ? 'Alle Orte' : CITY[c].n}</b><small>${n == 1 ? '1 Aktivität' : n + ' Aktivitäten'}</small></span>${f.c == c ? ic('check') : ''}</button>`; }).join('')}</div></div>
   <div class="chips" data-k="f">${chip(f.open, 'ff', 'open', 'Jetzt offen', 'clock')}${chip(f.rain, 'ff', 'rain', 'Geht bei Regen', 'umbrella')}${chip(f.free, 'ff', 'free', 'Kostenlos', 'wallet')}</div>
   ${secs.map(([r, l]) => `<div class="sec"><h2>${esc(r.n)}</h2><span class="sub">${l.length}</span></div><div class="tiles" data-k="${esc(r.id)}">${l.map(a => tile(a)).join('')}<button class="tile add" data-do="newact" data-id="${esc(r.id)}" aria-label="Neue Aktivität in ${esc(r.n)}">${ic('plus')}Hinzufügen</button></div>`).join('') || `<div class="card" style="margin-top:20px"><h3>Nichts passt zu diesen Filtern</h3><p class="sub">In ${f.c == 'all' ? 'deiner Sammlung' : CITY[f.c].n} gibt es dafür gerade keinen Eintrag.</p><button class="link" data-do="fclear">Filter zurücksetzen</button></div>`}
   <p class="small" style="margin:26px 2px 0">Alle Einträge sind Beispiele. Preise, Zeiten und Stimmung sind geschätzt und nicht geprüft.</p></div>`;
@@ -310,7 +310,7 @@ const A = {
   cald: d => { const C = $('#cols'); Math.abs(d - calDay) > 7 ? (calDay = +d, render()) : C.scrollTo({ left: (d - D0) * C.clientWidth, behavior: smooth() }); },
   caltoday: () => { calDay = TODAY; render(); const h = $('#hours'); if (h) h.scrollTop = 7.25 * HH; },
   act: id => sheet(actSheet(id)), ev: id => sheet(evSheet(id)), doc: id => sheet(docSheet(id)), pack: id => { packed.add(id); again(); },
-  fc: id => { S.f.c = id; done(); }, ff: id => { S.f[id] = S.f[id] ? 0 : 1; done(); }, fclear: () => { Object.assign(S.f, { rain: 0, open: 0, free: 0 }); done(); },
+  aplaces: () => aMenu(!$('#aplaces').classList.contains('on')), fc: id => { aMenu(false); S.f.c = id; done(); }, ff: id => { S.f[id] = S.f[id] ? 0 : 1; done(); }, fclear: () => { Object.assign(S.f, { rain: 0, open: 0, free: 0 }); done(); },
   when: id => { wh = {}; sheet(whenSheet(id)); }, wd: d => { wh.d = +d; again(); }, whh: h => { wh.h = +h; again(); },
   addev: id => { S.ev.push({ a: id, d: wh.d, h: wh.h }); close(); done(`Eingetragen für ${WL[wd(wh.d)]}, ${hm(wh.h)} Uhr`); },
   delev: id => { S.ev = S.ev.filter(e => e.a != id); close(); done('Aus dem Kalender genommen, bleibt in der Sammlung'); },
@@ -335,13 +335,13 @@ const A = {
   newpt: () => sheet(ptSheet), ptgo: () => { const n = $('#pn').value.trim(); if (!n) { $('#pn').focus(); return toast('Schreib kurz, worum es geht'); } const id = 'o' + Date.now(); S.own.push({ id, ty: 'own', n, opt: [] }); close(); done(); focusPt(id); }, delpt: id => { S.own = S.own.filter(p => p.id != id); done('Punkt entfernt'); },
   ask: id => openChat('pt:' + id), chat: id => openChat(id), q: i => { const q = chat.c.q[i]; say(q[0], q[1], q[2]); },
 };
-document.addEventListener('pointerdown', e => { if (mOpen && !e.target.closest('#mplaces,#maptools')) { mOpen = false; mapTools(); } }, true);
+document.addEventListener('pointerdown', e => { if (mOpen && !e.target.closest('#mplaces,#maptools')) { mOpen = false; mapTools(); } if ($('#aplaces.on') && !e.target.closest('#aplaces,[data-do=aplaces]')) aMenu(false); }, true);
 document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b && !b.disabled) A[b.dataset.do]?.(b.dataset.id ?? ''); });
 document.addEventListener('visibilitychange', () => { if (MAP && tab == 'karte') MAP.track(!document.hidden); });
 document.addEventListener('submit', e => { e.preventDefault(); const t = $('#ci').value.trim(); if (!t) return; S.draft = ''; save(); const q = chat.c.q.find(q => q[0].toLowerCase() == t.toLowerCase()); q ? say(...q) : say(t, 'Im Entwurf kann ich nur auf die Vorschläge unten antworten. Später beantworte ich hier alles, was du zu deiner Reise fragst.'); });
 document.addEventListener('input', e => { const t = e.target; if (t.dataset.note) { S.note[t.dataset.note] = t.value; save(); } else if (t.id == 'ci') { S.draft = t.value; save(); } else if (t.id == 'rn') nr.n = t.value; else if (t.id == 'an') na.n = t.value; });
 document.addEventListener('change', e => { const t = e.target; if (t.dataset.rem) { S.rem[t.dataset.rem] = t.checked; save(); } else if (t.dataset.ck) cand.on[t.dataset.ck] = t.checked; });
-document.addEventListener('keydown', e => { if (e.key == 'Escape' && mOpen) A.mplaces(); else if (e.key == 'Escape' && stack.length) close(); else if (e.key == 'Enter' && e.target.id == 'rn') A.nrgo(); else if (tab == 'heute' && !stack.length && /^Arrow(Left|Right)$/.test(e.key)) A.day(Math.max(TODAY, Math.min(TODAY + 6, day + (e.key == 'ArrowRight' ? 1 : -1)))); });
+document.addEventListener('keydown', e => { if (e.key == 'Escape' && mOpen) A.mplaces(); else if (e.key == 'Escape' && $('#aplaces.on')) aMenu(false); else if (e.key == 'Escape' && stack.length) close(); else if (e.key == 'Enter' && e.target.id == 'rn') A.nrgo(); else if (tab == 'heute' && !stack.length && /^Arrow(Left|Right)$/.test(e.key)) A.day(Math.max(TODAY, Math.min(TODAY + 6, day + (e.key == 'ArrowRight' ? 1 : -1)))); });
 $('#shade').addEventListener('click', close);
 $('#chatbtn').innerHTML = ic('message-circle'); $('#chatbtn').addEventListener('click', () => openChat(tab == 'karte' && selPin?.startsWith('a-') ? 'act:' + selPin.slice(2) : ''));
 addEventListener('hashchange', () => { const t = location.hash.slice(1); if (TABN[t] && t != tab) { if (stack.length) close(); go(t); } });
