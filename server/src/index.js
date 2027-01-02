@@ -2,7 +2,7 @@
 // Modell, Anweisungen und Werkzeuge stehen fest, damit ein Zugang zu nichts anderem benutzt werden kann.
 import Anthropic from '@anthropic-ai/sdk';
 import { DurableObject } from 'cloudflare:workers';
-import { MODELL, SYSTEM, WERKZEUGE } from './claude.js';
+import { waehle, SYSTEM, WERKZEUGE } from './claude.js';
 
 const TAGE = 90, FEHLVERSUCHE = 10, SPERRE = 15 * 60e3, MAX_BYTES = 1.5e6;
 const enc = new TextEncoder();
@@ -22,12 +22,12 @@ export class Zaehler extends DurableObject {
   async richtig() { await this.ctx.storage.delete('falsch'); }
 }
 
-// Preise von Claude Haiku 5.5 in Dollar je Million Token (Stand Januar 2027), Websuche 0,01 $ je Suche.
-const kosten = u => { const ein = u.input_tokens || 0, neu = u.cache_creation_input_tokens || 0, alt = u.cache_read_input_tokens || 0, x = ein + neu + alt > 1e5 ? 5 : 1; return Math.ceil(x * (ein * .1 + neu * .125 + alt * .01 + (u.output_tokens || 0) * .5) + (u.server_tool_use?.web_search_requests || 0) * 1e4); };
-const zaehle = async (strom, z) => {
+// Kosten in Millionstel Dollar. Websuche 0,01 $ je Suche. Haiku wird ab 100.000 Token Eingabe fünfmal so teuer.
+const kosten = (u, { id, preis: [e, w, l, a] }) => { const ein = u.input_tokens || 0, neu = u.cache_creation_input_tokens || 0, alt = u.cache_read_input_tokens || 0, x = ein + neu + alt > 1e5 && id.includes('haiku') ? 5 : 1; return Math.ceil(x * (ein * e + neu * w + alt * l + (u.output_tokens || 0) * a) + (u.server_tool_use?.web_search_requests || 0) * 1e4); };
+const zaehle = async (strom, z, modell) => {
   let u = {}, rest = '';
   try { for await (const s of strom.pipeThrough(new TextDecoderStream())) { const zeilen = (rest + s).split('\n'); rest = zeilen.pop(); for (const l of zeilen) if (l.startsWith('data:') && /"type":\s*"message_(start|delta)"/.test(l)) { const d = JSON.parse(l.slice(5)); for (const [k, v] of Object.entries(d.message?.usage || d.usage || {})) if (v != null) u[k] = v; } } } catch {}
-  await z.buche(kosten(u));
+  await z.buche(kosten(u, modell));
 };
 
 const FEHLER = e => {
@@ -64,9 +64,9 @@ export default {
     if (s.tag.k >= env.LIMIT_TAG_USD * 1e6) return sag(402, { fehler: 'limit_tag' });
     if (s.monat.k >= env.LIMIT_MONAT_USD * 1e6) return sag(402, { fehler: 'limit_monat' });
     try {
-      const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined });
-      const r = await client.messages.create({ model: MODELL, max_tokens: 8000, stream: true, thinking: { type: 'adaptive' }, output_config: { effort: 'medium' }, cache_control: { type: 'ephemeral' }, system: SYSTEM, tools: WERKZEUGE, messages: b.messages }).asResponse();
-      const [a, c] = r.body.tee(); ctx.waitUntil(zaehle(c, z));
+      const modell = waehle(b.messages), client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined });
+      const r = await client.messages.create({ model: modell.id, max_tokens: 8000, stream: true, thinking: { type: 'adaptive' }, output_config: { effort: 'medium' }, cache_control: { type: 'ephemeral' }, system: SYSTEM, tools: WERKZEUGE, messages: b.messages }).asResponse();
+      const [a, c] = r.body.tee(); ctx.waitUntil(zaehle(c, z, modell));
       return new Response(a, { headers: { ...cors, 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store' } });
     } catch (e) { console.error(e?.status, e?.message); const [st, f] = FEHLER(e); return sag(st, { fehler: f }); }
   },
