@@ -79,18 +79,6 @@ const ACT = [
     dur: '1 Std.', best: 'Gegen 16:30', at: 16.5, price: '2 €', p: 2, h: [7, 18], busy: [3,4,5,6,5,5,6,8,9,6,0,0,0,0,0,0], tip: 'Danach direkt am Freedom Beach baden.', warn: 'Häufigste Kritik: steil und rutschig in Flipflops.', loud: 'Leise', rain: 0, rainT: 'Felsen werden rutschig.', bring: ['Feste Schuhe', 'Wasser'] },
 ];
 
-// Ideen, die die nachgestellte KI auf Nachfrage vorschlägt
-const POOL = {
-  kaffee: { n: 'Kaffee', i: 'coffee', c: 'brown', k: /kaffee|café|cafe|arbeit|laptop/i, a: [
-    { id: 'ristr', c: 'cnx', i: 'coffee', n: 'Ristr8to', ll: [98.9672, 18.7991], vibe: 'Konzentriert, hip', mood: 'Kaffee wird hier sehr ernst genommen, die Musik ist gut.', crowd: 'Kreative, Studierende und Kaffeefans.', dur: '45 Min.', best: 'Gegen 10:00', at: 10, price: '3–4 €', p: 4, h: [8, 18], busy: [4,7,9,8,7,7,8,7,5,3,0,0,0,0,0,0], tip: 'An der Theke sitzen und zuschauen.', warn: 'Häufigste Kritik: wenig Platz.', loud: 'Normal', rain: 1, rainT: 'Drinnen.', bring: ['Nichts Besonderes'] },
-    { id: 'graph', c: 'cnx', i: 'coffee', n: 'Graph Cafe', ll: [98.9916, 18.7917], vibe: 'Winzig, still', mood: 'Kleiner dunkler Raum mit ungewöhnlichen Kaffeemischungen.', crowd: 'Ruhige Leute, oft allein.', dur: '30–45 Min.', best: 'Am Nachmittag', at: 15, price: '3–4 €', p: 4, h: [9, 17], busy: [0,4,6,7,7,8,8,7,4,0,0,0,0,0,0,0], tip: 'Die Kaffee-Cola-Mischung probieren.', warn: 'Häufigste Kritik: nur wenige Sitzplätze.', loud: 'Leise', rain: 1, rainT: 'Drinnen.', bring: ['Ein Buch'] },
-  ] },
-  ruhe: { n: 'Entspannen', i: 'leaf', c: 'mint', k: /massage|spa|entspann|ruhe|wellness|regen/i, a: [
-    { id: 'massage', c: 'cnx', i: 'leaf', n: 'Massage in der Altstadt', ll: [98.9889, 18.7862], vibe: 'Tief entspannt', mood: 'Gedämpftes Licht, Kräutertee und eine Stunde lang nichts tun.', crowd: 'Alle Altersgruppen, wenig Gespräche.', dur: '1–2 Std.', best: 'Am späten Nachmittag', at: 16, price: '8–12 €', p: 10, h: [10, 22], busy: [0,0,3,4,5,5,6,8,9,9,8,7,5,3,0,0], tip: 'Nach leichtem Druck fragen, wenn es die erste ist.', warn: 'Häufigste Kritik: große Unterschiede je nach Masseurin oder Masseur.', loud: 'Leise', rain: 1, rainT: 'Ideal bei Regen.', bring: ['Bequeme Kleidung'] },
-    { id: 'yoga', c: 'cnx', i: 'heart', n: 'Yoga im Park', ll: [98.9789, 18.7817], vibe: 'Sanft, offen', mood: 'Morgens auf der Wiese, jeder macht mit, so gut es geht.', crowd: 'Langzeitreisende und Einheimische.', dur: '1 Std.', best: 'Gegen 9:00', at: 9, price: 'Spende', p: 2, h: [8, 11], busy: [5,9,6,0,0,0,0,0,0,0,0,0,0,0,0,0], tip: 'Früh kommen und einen Platz im Schatten nehmen.', warn: 'Häufigste Kritik: fällt manchmal kurzfristig aus.', loud: 'Leise', rain: 0, rainT: 'Findet draußen statt.', bring: ['Matte oder Tuch', 'Wasser'] },
-  ] },
-};
-
 // Planung. v: nur in dieser Variante. ty: stay | move. opt.p: Gesamtpreis in Euro. min: Reisezeit in Minuten.
 const PTS = [
   { id: 'u-bkk', ty: 'stay', n: 'Unterkunft Bangkok', c: 'bkk', d: 1, e: 3, pre: 0, opt: [{ n: 'Riverside Hostel', k: 'Hostel', p: 32, ll: [100.4935, 13.7610], t: 'Ruhige Gasse am Fluss' }] },

@@ -3,3 +3,5 @@
 const KEYAT = 'reise-mapbox';
 if (/^#pk\.[\w.-]+$/.test(location.hash)) { try { localStorage.setItem(KEYAT, location.hash.slice(1)); } catch {} history.replaceState(null, '', '#karte'); }
 let MAPBOX_KEY = ''; try { MAPBOX_KEY = localStorage.getItem(KEYAT) || ''; } catch {}
+// Adresse des geschützten Server-Teils für den Chat (Ordner server/). Hier stehen keine Geheimnisse.
+const CHAT_URL = '';

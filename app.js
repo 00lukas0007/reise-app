@@ -13,7 +13,7 @@ const nights = n => n + (n == 1 ? ' Nacht' : ' Nächte');
 
 // ---------- Zustand (bleibt nur in diesem Browser) ----------
 const KEY = 'reise-entwurf-1';
-const fresh = () => ({ ev: structuredClone(EV0), rub: [], acts: [], own: [], st: {}, v: 'rep', dec: null, note: {}, rem: {}, f: { c: 'cnx', rain: 0, open: 0, free: 0 }, mf: { k: 'all', r: '', rain: 0 }, draft: '' });
+const fresh = () => ({ ev: structuredClone(EV0), rub: [], acts: [], own: [], st: {}, v: 'rep', dec: null, note: {}, rem: {}, xo: {}, f: { c: 'cnx', rain: 0, open: 0, free: 0 }, mf: { k: 'all', r: '', rain: 0 }, draft: '' });
 let S = fresh();
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
@@ -30,15 +30,15 @@ const other = v => v == 'rep' ? 'tao' : 'rep';
 const vName = v => v == 'rep' ? 'Kambodscha' : 'Koh Tao';
 const cityOn = d => d < 4 ? 'bkk' : d < 8 ? 'cnx' : d < 10 ? 'pai' : d < 12 ? 'cnx' : d < 18 ? cur() : 'bkk';
 const openOn = (a, d) => !(a.wd && !a.wd.includes(wd(d))) && !(a.off || []).includes(wd(d));
-const isOpen = a => openOn(a, TODAY) && (!a.h || (NOW >= a.h[0] && NOW < a.h[1]));
+const isOpen = a => !a.hu && openOn(a, TODAY) && (!a.h || (NOW >= a.h[0] && NOW < a.h[1]));
 const stay = d => pts().find(p => p.ty == 'stay' && p.d <= d && d < p.e && inVar(p, cur()) && booked(p));
 const km = (a, b) => { const r = Math.PI / 180, x = (b[0] - a[0]) * r * Math.cos((a[1] + b[1]) / 2 * r), y = (b[1] - a[1]) * r; return Math.hypot(x, y) * 6371 * 1.3; };
-const way = a => { if (!a.ll) return ''; const p = pts().find(p => p.ty == 'stay' && p.c == a.c && booked(p) && p.e > TODAY); if (!p) return ''; const k = km(pick(p).ll, a.ll); return k < 2.2 ? `${Math.max(2, Math.round(k * 13))} Min. zu Fuß` : `${k.toFixed(0)} km, ca. ${Math.round(k * 2.6 + 4)} Min. Fahrt`; };
+const way = a => { if (!a.ll) return ''; const p = pts().find(p => p.ty == 'stay' && p.c == a.c && booked(p) && pick(p).ll && p.e > TODAY); if (!p) return ''; const k = km(pick(p).ll, a.ll); return k < 2.2 ? `${Math.max(2, Math.round(k * 13))} Min. zu Fuß` : `${k.toFixed(0)} km, ca. ${Math.round(k * 2.6 + 4)} Min. Fahrt`; };
 const moveIcon = p => pick(p)?.i || 'route';
 // Alles, was feststeht
 const events = () => [
   ...S.ev.map(e => { const a = act(e.a); return a && { id: 'a-' + e.a, k: 'act', d: e.d, h: e.h, n: a.n, i: a.i, c: rub(a.r).c, a, s: a.dur, ll: a.ll }; }).filter(Boolean),
-  ...pts().filter(booked).flatMap(p => { const o = pick(p), b = { p, o, id: p.id, ll: o.ll }; return p.ty == 'stay' ? [{ ...b, k: 'stay', d: p.d, e: p.e, h: 14, n: o.n, i: 'bed-double', c: 'indigo', s: 'Einchecken ab 14:00' }] : [{ ...b, k: 'move', d: p.d, h: p.h, n: p.n, i: o.i, c: 'blue', s: `${o.k}, Ankunft ${o.arr}` }]; }),
+  ...pts().filter(booked).flatMap(p => { const o = pick(p), b = { p, o, id: p.id, ll: o.ll }; return p.ty == 'stay' ? [{ ...b, k: 'stay', d: p.d, e: p.e, h: 14, n: o.n, i: 'bed-double', c: 'indigo', s: 'Einchecken ab 14:00' }] : [{ ...b, k: 'move', d: p.d, h: p.h, n: p.n, i: o.i, c: 'blue', s: o.k + (/\d/.test(o.arr) ? ', Ankunft ' + o.arr : '') }]; }),
 ].sort((a, b) => a.d - b.d || a.h - b.h);
 
 // ---------- Blatt von unten ----------
@@ -135,16 +135,16 @@ const packed = new Set();
 const actSheet = id => () => {
   const a = act(id), r = rub(a.r), w = way(a), e = S.ev.find(e => e.a == id), own = a.own;
   const fact = (i, l, v, c = '') => v ? `<div class="${c}"><span>${ic(i)}${l}</span><b>${esc(v)}</b></div>` : '';
-  const hrs = a.h ? `${hm(a.h[0])} bis ${hm(a.h[1])} Uhr${a.wd ? ', nur ' + a.wd.map(d => WL[d]).join(', ') : ''}${a.off ? ', ' + a.off.map(d => WL[d]).join(', ') + ' zu' : ''}` : 'Immer offen';
-  return { t: r.n, chat: 'act:' + id, b: `<div class="hero ${r.c}"><div class="row">${ic(a.i)}<span class="st ${isOpen(a) ? 'on' : ''}">${own ? 'Selbst angelegt' : isOpen(a) ? 'Jetzt offen' : 'Gerade zu'}</span></div><h2>${esc(a.n)}</h2><p>${esc(a.vibe)}, ${CITY[a.c].n}</p></div>
-  ${own ? `<div class="card"><h3>Noch keine Infos</h3><p class="sub">In der fertigen App ergänzt die KI hier Stimmung, Crowd, Öffnungszeiten und alles Weitere.</p></div>` : `
+  const hrs = a.h ? `${hm(a.h[0])} bis ${hm(a.h[1])} Uhr${a.wd ? ', nur ' + a.wd.map(d => WL[d]).join(', ') : ''}${a.off ? ', ' + a.off.map(d => WL[d]).join(', ') + ' zu' : ''}` : a.hu ? 'Nicht gefunden. Sieh vorher in Google Maps nach.' : 'Immer offen';
+  return { t: r.n, chat: 'act:' + id, b: `<div class="hero ${r.c}"><div class="row">${ic(a.i)}<span class="st ${isOpen(a) ? 'on' : ''}">${own ? 'Selbst angelegt' : a.hu ? 'Zeiten offen' : isOpen(a) ? 'Jetzt offen' : 'Gerade zu'}</span></div><h2>${esc(a.n)}</h2><p>${esc(a.vibe)}, ${CITY[a.c].n}</p></div>
+  ${own ? `<div class="card"><h3>Noch keine Infos</h3><p class="sub" style="margin:4px 0 12px">Claude sucht Öffnungszeiten und Standort und schätzt Stimmung und Crowd.</p><button class="btn sm soft" data-do="fill" data-id="${esc(id)}">${ic('sparkles')}Infos ergänzen</button></div>` : `
   <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3>Stimmung</h3><span class="tag">Schätzung</span></div><p>${esc(a.mood)}</p><h3 style="margin:14px 0 4px">Crowd</h3><p>${esc(a.crowd)}</p>${a.solo ? `<p class="sub" style="margin-top:10px">${esc(a.solo)}</p>` : ''}</div>
   ${a.res ? `<div class="card note" style="background:var(--atint)">${ic('calendar-plus')}<div><h3>Reservierung</h3><p>${esc(a.res)}</p></div></div>` : ''}
   <div class="facts">${fact('clock', 'Übliche Dauer', a.dur)}${fact('sun', 'Beste Uhrzeit', a.best)}${fact('wallet', 'Preis pro Person', a.price)}${fact('footprints', 'Ab Unterkunft', w || 'Noch keine gebucht')}${fact('shirt', 'Kleiderordnung', a.dress, 'wide')}</div>
   <div class="card"><h3>Öffnungszeiten</h3><p class="sub">${hrs}</p><div class="row" style="justify-content:space-between;margin-top:14px"><h3>Stoßzeiten</h3><span class="tag">Schätzung</span></div><div class="bars" role="img" aria-label="Am vollsten gegen ${8 + a.busy.indexOf(Math.max(...a.busy))} Uhr">${a.busy.map((b, i) => `<i class="${i + 8 == Math.floor(NOW) ? 'now' : ''}" style="height:${b * 10}%"></i>`).join('')}</div><div class="axis"><span>8</span><span>12</span><span>16</span><span>20</span><span>24 Uhr</span></div></div>
   <div class="card"><div class="note" style="color:var(--warm)">${ic('lightbulb')}<div><h3>Tipp</h3><p>${esc(a.tip)}</p></div></div><div class="note" style="color:var(--red)">${ic('triangle-alert')}<div><h3>Gut zu wissen</h3><p>${esc(a.warn)}</p></div></div></div>`}
   <div class="acts" style="margin:0 0 14px">${a.ll ? `<button class="btn gray sm" data-do="onmap" data-id="${esc(id)}">${ic('map')}Auf der Karte</button><a class="btn gray sm" target="_blank" rel="noopener" href="${nav(a.ll, a.n)}">${ic('navigation')}Route</a>` : ''}<a class="btn gray sm" style="grid-column:1/-1" target="_blank" rel="noopener" href="${gmaps(a)}">${ic('external-link')}In Google Maps ansehen</a></div>
-  ${own ? '' : packed.has(id) ? `<div class="card"><h3>Was mitbringen</h3><ul style="margin-top:8px;display:grid;gap:8px">${a.bring.map(b => `<li class="row">${ic('check')}${esc(b)}</li>`).join('')}</ul></div>` : `<button class="card row" data-do="pack" data-id="${esc(id)}" style="color:var(--blue);font-weight:500">${ic('backpack')}<span class="grow">Was soll ich mitbringen?</span></button>`}
+  ${own ? '' : packed.has(id) ? `<div class="card"><h3>Was mitbringen</h3><ul style="margin-top:8px;display:grid;gap:8px">${(a.bring?.length ? a.bring : ['Nichts Besonderes']).map(b => `<li class="row">${ic('check')}${esc(b)}</li>`).join('')}</ul></div>` : `<button class="card row" data-do="pack" data-id="${esc(id)}" style="color:var(--blue);font-weight:500">${ic('backpack')}<span class="grow">Was soll ich mitbringen?</span></button>`}
   <details class="card"><summary>Mehr ${chev}</summary>${own ? '' : `<dl><dt>Lautstärke</dt><dd>${esc(a.loud)}</dd><dt>Bei Regen</dt><dd>${esc(a.rainT)}</dd></dl>`}<label class="f" for="note">Eigene Notiz</label><textarea id="note" data-note="${esc(id)}" style="background:var(--bg)" placeholder="Nur für dich">${esc(S.note[id])}</textarea></details>`,
   foot: e ? `<button class="btn soft" data-do="ev" data-id="a-${esc(id)}">${ic('check')}Am ${e.d}. Januar um ${hm(e.h)} Uhr</button>` : `<button class="btn" data-do="when" data-id="${esc(id)}">${ic('calendar-plus')}In den Kalender</button>` };
 };
@@ -165,14 +165,13 @@ const whenSheet = id => () => {
   foot: ok.length && hs.length ? `<button class="btn" data-do="addev" data-id="${esc(id)}">Eintragen</button>` : '' };
 };
 const ICO = ['star', 'heart', 'utensils', 'coffee', 'waves', 'bike', 'camera', 'leaf'], COL = ['violet', 'blue', 'mint', 'pink', 'brown', 'orange'];
-let nr = { m: 'ki', i: 'star', c: 'violet' }, cand = null;
+let nr = { m: 'ki', i: 'star', c: 'violet' };
 const rubSheet = () => ({ t: 'Neue Rubrik', b: `<div class="seg">${[['ki', 'Mit KI'], ['me', 'Selbst']].map(([k, n]) => `<button aria-pressed="${nr.m == k}" data-do="nrm" data-id="${k}">${n}</button>`).join('')}</div>
   <label class="f" for="rn">${nr.m == 'ki' ? 'Worauf hast du Lust?' : 'Name der Rubrik'}</label><input id="rn" maxlength="40" autocomplete="off" value="${esc(nr.n)}" placeholder="${nr.m == 'ki' ? 'z. B. gute Cafés in Chiang Mai' : 'z. B. Tauchen'}">
   ${nr.m == 'ki' ? `<div class="chips" style="margin-top:12px">${[['Gute Cafés zum Arbeiten', 'coffee'], ['Etwas zum Entspannen', 'leaf']].map(([t, i]) => `<button class="chip" data-do="nrt" data-id="${t}">${ic(i)}${t}</button>`).join('')}</div>` : `<label class="f">Symbol</label><div class="grid" style="grid-template-columns:repeat(8,1fr);gap:4px">${ICO.map(i => `<button class="chip" style="padding:0;min-height:42px" aria-label="Symbol ${i}" aria-pressed="${nr.i == i}" data-do="nri" data-id="${i}">${ic(i)}</button>`).join('')}</div><label class="f">Farbe</label><div class="row">${COL.map(c => `<button class="ic ${c}" style="border-radius:50%" aria-label="Farbe ${c}" aria-pressed="${nr.c == c}" data-do="nrc" data-id="${c}">${nr.c == c ? ic('check') : ''}</button>`).join('')}</div>`}`,
   foot: `<button class="btn" data-do="nrgo">${nr.m == 'ki' ? ic('sparkles') + 'Vorschläge holen' : 'Anlegen'}</button>` });
-const candSheet = () => ({ t: cand.n, b: cand.wait ? `<div style="text-align:center;padding:50px 0"><div class="dots"><i></i><i></i><i></i></div><p class="sub" style="margin-top:14px">Ich suche passende Orte</p></div>` : `<p class="sub" style="margin-bottom:12px">Nur was du auswählst, kommt in deine Sammlung.${cand.hit ? '' : ' Im Entwurf kenne ich nur ein paar feste Beispiele, deshalb passt das hier vielleicht nicht genau.'}</p><ul class="card list">${cand.a.map((a, i) => `<li><label class="row" style="cursor:pointer"><span class="ic ${cand.c}">${ic(a.i)}</span><span class="grow"><h3>${esc(a.n)}</h3><span class="sub">${esc(a.vibe)}, ${esc(a.price)}</span></span><input class="ck" type="checkbox" id="ck${i}" data-ck="${i}" ${cand.on[i] ? 'checked' : ''}></label></li>`).join('')}</ul>`, foot: cand.wait ? '' : '<button class="btn" data-do="candgo">In die Sammlung</button>' });
 let na = {};
-const newAct = r => () => ({ t: 'Neue Aktivität', b: `<label class="f" for="an" style="margin-top:0">Name oder Ort</label><input id="an" maxlength="60" autocomplete="off" value="${esc(na.n)}" placeholder="z. B. Dachterrasse am Fluss"><label class="f">Wo?</label><div class="chips">${['cnx', 'pai', 'rep', 'tao', 'bkk'].map(c => chip((na.c || (S.f.c == 'all' ? 'cnx' : S.f.c)) == c, 'nac', c, CITY[c].n)).join('')}</div><p class="sub" style="margin-top:16px">In der fertigen App sucht die KI danach Standort, Zeiten, Stimmung und den Rest heraus.</p>`, foot: `<button class="btn" data-do="nago" data-id="${esc(r)}">Hinzufügen zu ${esc(rub(r).n)}</button>` });
+const newAct = r => () => ({ t: 'Neue Aktivität', b: `<label class="f" for="an" style="margin-top:0">Name oder Ort</label><input id="an" maxlength="60" autocomplete="off" value="${esc(na.n)}" placeholder="z. B. Dachterrasse am Fluss"><label class="f">Wo?</label><div class="chips">${['cnx', 'pai', 'rep', 'tao', 'bkk'].map(c => chip((na.c || (S.f.c == 'all' ? 'cnx' : S.f.c)) == c, 'nac', c, CITY[c].n)).join('')}</div><p class="sub" style="margin-top:16px">Standort, Zeiten und Stimmung kann Claude danach ergänzen.</p>`, foot: `<button class="btn" data-do="nago" data-id="${esc(r)}">Hinzufügen zu ${esc(rub(r).n)}</button>` });
 
 // ---------- Termine ----------
 const evSheet = id => () => {
@@ -258,10 +257,10 @@ const optSheet = (id, i) => () => { const p = pt(id), o = p.opt[i], s = stOf(p),
   <div class="facts"><div><span>${ic('wallet')}Gesamtpreis</span><b>${eur(o.p)}</b></div>${o.min ? `<div><span>${ic('clock')}Reisezeit</span><b>${dur(o.min)}</b></div>` : `<div><span>${ic('moon-star')}Aufenthalt</span><b>${nights(p.e - p.d)}</b></div>`}${o.dep ? `<div class="wide"><span>${ic('route')}Zeiten</span><b>${o.dep} bis ${o.arr} Uhr</b></div>` : ''}</div>
   ${o.g ? `<div class="card"><div class="note" style="color:var(--green)">${ic('check')}<p>${esc(o.g)}</p></div><div class="note" style="color:var(--warm)">${ic('triangle-alert')}<p>${esc(o.b)}</p></div>${o.f ? `<div class="note" style="color:var(--blue)">${ic('clock')}<p>${esc(o.f)}</p></div>` : ''}</div>` : ''}`,
   foot: s.s == 'booked' ? (mine ? `<button class="btn soft" data-do="ev" data-id="${id}">${ic('check')}Gebucht, zum Termin</button>` : '<p class="sub" style="text-align:center;width:100%">Hier ist schon etwas anderes gebucht.</p>') : `<button class="btn soft" data-do="mark" data-id="${id}|${i}">${mine ? 'Nicht mehr vormerken' : 'Vormerken'}</button><button class="btn" data-do="book" data-id="${id}|${i}">Buchen</button>` }; };
-const bookSheet = (id, i) => () => { const p = pt(id), o = p.opt[i], own = (o.s || '').split('/')[0];
+const bookSheet = (id, i) => () => { const p = pt(id), o = p.opt[i], own = o.url ? new URL(o.url).hostname.replace(/^www\./, '') : (o.s || '').split('/')[0];
   return { t: 'Buchung vorbereiten', b: `<div class="card"><h3>Schon ausgefüllt</h3><dl>${p.ty == 'stay' ? `<dt>Anreise</dt><dd>${p.d}. Januar 2027</dd><dt>Abreise</dt><dd>${p.e}. Januar 2027</dd>` : `<dt>Datum</dt><dd>${p.d}. Januar 2027</dd><dt>Abfahrt</dt><dd>${o.dep}</dd>`}<dt>Personen</dt><dd>1</dd><dt>Preis</dt><dd>${eur(o.p)}</dd></dl></div>
   <div class="card note" style="color:var(--green)">${ic('shield-check')}<p>Ausweis- und Zahlungsdaten gibst du immer selbst beim Anbieter ein.</p></div>
-  ${own ? `<a class="btn" target="_blank" rel="noopener" href="https://www.${o.s}">${ic('external-link')}Weiter zu ${own}</a><p class="small" style="margin:10px 2px 24px">Im Entwurf öffnet sich nur die Startseite. Die Option selbst ist erfunden.</p>` : ''}
+  ${own ? `<a class="btn" target="_blank" rel="noopener" href="${o.url ? esc(webUrl(o.url)) : 'https://www.' + o.s}">${ic('external-link')}Weiter zu ${own}</a><p class="small" style="margin:10px 2px 24px">${o.url ? 'Prüf dort Daten und Preis, bevor du buchst.' : 'Im Entwurf öffnet sich nur die Startseite. Die Option selbst ist erfunden.'}</p>` : ''}
   <h3>Und danach?</h3><p class="sub" style="margin:4px 0 12px">Die App findet die Bestätigung in deinem Postfach und trägt alles von allein ein. Hier kannst du das nachspielen:</p><button class="btn gray" data-do="mail" data-id="${id}|${i}">${ic('mail')}Bestätigung eintreffen lassen</button>` }; };
 let mt = 'eur';
 const moneySheet = () => { const P = pts().filter(p => inVar(p, cur()) && p.opt.length), B = P.filter(booked), O = P.filter(p => !booked(p)), sum = L => L.reduce((s, p) => s + pick(p).p, 0), b = sum(B), o = sum(O), st = sum(P.filter(p => p.ty == 'stay')), mv = sum(P.filter(p => p.ty == 'move'));
@@ -273,26 +272,106 @@ const tripSheet = () => ({ t: 'Deine Reisen', b: `<ul class="card list"><li><but
 let np = 'stay';
 const ptSheet = () => ({ t: 'Eigener Punkt', b: `<label class="f" for="pn" style="margin-top:0">Woran willst du denken?</label><input id="pn" maxlength="50" autocomplete="off" placeholder="z. B. Roller in Pai mieten"><p class="sub" style="margin-top:14px">Unterkünfte und Wege zwischen deinen Orten entstehen von allein aus der Route.</p>`, foot: '<button class="btn" data-do="ptgo">Hinzufügen</button>' });
 
-// ---------- Chat (nachgestellt) ----------
-let chat = null;
+// ---------- Chat mit Claude ----------
+// C.m: Verlauf für Claude (wird nur verlängert, nie geändert). C.v: was man sieht. C.st: zuletzt geschickte Reisedaten.
+const CKEY = 'reise-chat-1', LANG = 6e4;
+const chatNew = () => ({ m: [], v: [], st: '', tok: 0 });
+let C = chatNew(), ctx = null, busy = null;
+try { C = { ...C, ...JSON.parse(localStorage.getItem(CKEY) || '{}') }; } catch {}
+const chatSave = () => { try { localStorage.setItem(CKEY, JSON.stringify(C)); } catch { C.m = []; C.st = ''; C.tok = 0; try { localStorage.setItem(CKEY, JSON.stringify({ ...C, v: C.v.slice(-30) })); } catch {} } };
 const TABN = { heute: 'Home', kalender: 'Kalender', aktivitaeten: 'Aktivitäten', karte: 'Karte', planung: 'Planung' };
 const chatCtx = id => { const [k, x] = (id || '').split(/:(.*)/s);
-  if (k == 'act') { const a = act(x); return { l: a.n, q: [['Wann ist am wenigsten los?', a.own ? 'Dazu habe ich noch keine Infos.' : `Am besten ${a.best.charAt(0).toLowerCase() + a.best.slice(1)}. Das ist eine Schätzung.`], ['Worauf muss ich achten?', a.own ? 'Dazu habe ich noch keine Infos.' : `${a.warn}\n\nMein Tipp: ${a.tip}`]] }; }
-  if (k == 'ev') { const e = events().find(e => e.id == x); return { l: e.n, q: [['Wann muss ich los?', e.k == 'stay' ? 'Einchecken geht ab 14:00 Uhr. Vorher kannst du meist schon dein Gepäck abstellen.' : `Plane so, dass du vor ${hm(e.h)} Uhr da bist.${e.a && way(e.a) ? ' Der Weg: ' + way(e.a) + '.' : ''}`]] }; }
-  if (k == 'pt') { const p = pt(x); if (!p.opt.length) return { l: p.n, q: [['Such mir Optionen', `Im fertigen Chat suche ich dir dann Optionen für „${p.n}“ und lege sie als Karten nebeneinander ab.`]] };
-    const ch = p.opt.reduce((a, b) => b.p < a.p ? b : a), ex = p.opt.reduce((a, b) => b.p > a.p ? b : a);
-    return { l: p.n, q: [['Was würdest du nehmen?', p.opt.length < 2 ? `Es gibt nur ${ch.n} für ${eur(ch.p)}. ${ch.g}.` : `${ch.n} ist mit ${eur(ch.p)} am günstigsten. Der Haken: ${ch.b}.\n\nWenn dir Komfort wichtiger ist, nimm ${ex.n} für ${eur(ex.p)}: ${ex.g}.`, ['Optionen ansehen', 'goplan', p.id]], ['Was kann ich kostenlos stornieren?', p.opt.filter(o => /Kostenlos/.test(o.f || '')).map(o => `${o.n}: ${o.f.replace('Kostenlos stornierbar ', '')}`).join('\n') || 'Bei diesen Optionen ist dazu nichts hinterlegt.']] }; }
-  const first = pts().find(p => p.d >= TODAY && inVar(p, cur()) && !booked(p)), a = vStat('rep'), b = vStat('tao');
-  const Q = { heute: () => [['Was mache ich morgen bei Regen?', 'Morgen regnet es ab Mittag. Aus deiner Sammlung passen der Warorot-Markt am Vormittag und abends der Jazz im North Gate, beides überdacht.', ['Warorot-Markt ansehen', 'act', 'warorot']], ['Was ist als Nächstes offen?', first ? `${first.n} am ${first.d}. Januar ist noch nicht gebucht.` : 'Es ist alles gebucht.', first && ['Jetzt ansehen', 'goplan', first.id]]],
-    kalender: () => [['Welcher Tag ist noch frei?', (() => { const E = events(), f = []; for (let d = TODAY; d < 12; d++) if (!E.some(e => e.d == d && e.k != 'stay')) f.push(`${WL[wd(d)]}, ${d}. Januar`); return f.length ? 'Bis zum 12. Januar ist hier noch nichts eingetragen:\n' + f.join('\n') : 'Bis zum 12. Januar ist jeder Tag belegt.'; })()]],
-    aktivitaeten: () => [['Finde etwas zum Entspannen', 'Ich habe zwei Ideen in Chiang Mai. Du entscheidest, was davon in deine Sammlung kommt.', ['Ideen ansehen', 'idea', 'ruhe']], ['Gute Cafés zum Arbeiten?', 'Zwei Cafés könnten dir gefallen.', ['Ideen ansehen', 'idea', 'kaffee']]],
-    karte: () => [['Was liegt nah an meinem Hostel?', acts().filter(a => a.c == 'cnx' && a.ll && way(a).includes('zu Fuß')).sort((a, b) => parseInt(way(a)) - parseInt(way(b))).slice(0, 3).map(a => `${a.n}: ${way(a)}`).join('\n')]],
-    planung: () => [['Kambodscha oder Koh Tao?', `Kambodscha kostet etwa ${eur(a.eur)} und ${Math.round(a.min / 60)} Stunden Weg, Koh Tao ${eur(b.eur)} und ${Math.round(b.min / 60)} Stunden.\n\nFür Tempel und Kultur spricht Kambodscha, für Strand und Tauchen Koh Tao.`, ['Vergleich ansehen', 'gofork', '']], ['Was muss ich zuerst buchen?', first ? `${first.n}, denn das ist schon am ${first.d}. Januar.` : 'Es ist alles gebucht.', first && ['Jetzt ansehen', 'goplan', first.id]]] };
-  return { l: TABN[tab], q: Q[tab]() }; };
-const chatSheet = () => ({ t: 'Chat', tall: 1, b: `<div id="log"><p class="ctx">Ich sehe gerade: ${esc(chat.c.l)}</p>${chat.m.map(m => m.w ? '<div class="msg dots"><i></i><i></i><i></i></div>' : `<div class="msg ${m.me ? 'me' : ''}">${esc(m.t)}${m.b ? `<button class="btn sm soft" data-do="${m.b[1]}" data-id="${esc(m.b[2])}">${esc(m.b[0])}</button>` : ''}</div>`).join('')}</div>`,
-  foot: `<form id="chatform"><div class="chips">${chat.c.q.filter(q => !chat.m.some(m => m.t == q[0])).map(q => `<button type="button" class="chip" data-do="q" data-id="${chat.c.q.indexOf(q)}">${esc(q[0])}</button>`).join('')}</div><div class="row"><input id="ci" aria-label="Nachricht" placeholder="Frag etwas" autocomplete="off" maxlength="300" value="${esc(S.draft)}"><button id="send" class="round" aria-label="Senden">${ic('arrow-up')}</button></div></form>`, after: () => $('#sh-b').scrollTop = 1e6 });
-const say = (t, a, b) => { const c = chat; c.m.push({ me: 1, t }, { w: 1 }); sheet(chatSheet, 0); setTimeout(() => { c.m.pop(); c.m.push({ t: a, b: b || null }); if (stack.at(-1)?.f == chatSheet && chat == c) sheet(chatSheet, 0); }, 800); };
-const openChat = id => { const c = chatCtx(id); chat = { c, m: [{ t: 'Womit kann ich helfen?' }] }; sheet(chatSheet); };
+  if (k == 'act' && act(x)) { const a = act(x); return { l: a.n, d: { aktivitaet: a, notiz: S.note[x] }, q: a.own ? ['Ergänze die Infos zu diesem Ort'] : ['Wann ist am wenigsten los?', 'Worauf muss ich achten?', 'Stimmen die Öffnungszeiten noch?'] }; }
+  if (k == 'ev') { const e = events().find(e => e.id == x); if (e) return { l: e.n, d: { termin: e.n, tag: e.d, uhrzeit: hm(e.h), art: e.k, id: e.a?.id || e.p?.id }, q: ['Wann muss ich los?', 'Was mache ich davor?'] }; }
+  if (k == 'pt' && pt(x)) { const p = pt(x); return { l: p.n, d: { punkt: p.id, name: p.n }, q: p.opt.length ? ['Was würdest du nehmen?', 'Such mir weitere Optionen'] : ['Worauf muss ich dabei achten?'] }; }
+  return { l: TABN[tab], d: { seite: TABN[tab], ...(tab == 'heute' ? { tag: day } : tab == 'kalender' ? { tag: calDay } : tab == 'aktivitaeten' ? { ort: S.f.c } : tab == 'planung' ? { variante: vName(cur()) } : {}) },
+    q: { heute: ['Was mache ich morgen bei Regen?', 'Was ist als Nächstes offen?'], kalender: ['Welcher Tag ist noch frei?', 'Plane mir einen entspannten Tag'], aktivitaeten: ['Finde etwas zum Entspannen', 'Gute Cafés zum Arbeiten?'], karte: ['Was liegt nah an meinem Hostel?'], planung: ['Kambodscha oder Koh Tao?', 'Was muss ich zuerst buchen?'] }[tab] }; };
+// Alles, was Claude über die Reise wissen muss, als knapper Text
+const tripText = () => { const zt = a => a.hu ? 'Zeiten unbekannt' : a.h ? `${hm(a.h[0])}-${hm(a.h[1])}${a.wd ? ' nur ' + a.wd.map(d => WD[d]).join('/') : ''}${a.off?.length ? ' zu ' + a.off.map(d => WD[d]).join('/') : ''}` : 'immer offen';
+  return `Heute ist in der App ${WL[wd(TODAY)]}, ${TODAY}. Januar 2027, ${hm(NOW)} Uhr. Reise bis ${LAST}. Januar, 1 Person, Währung Euro.
+Route: Bangkok 1.-3., Chiang Mai 4.-8., Pai 8.-10., Chiang Mai 10.-12., dann 12.-18. ${S.dec ? vName(S.dec) + ' (entschieden)' : `Kambodscha (Siem Reap) oder Koh Tao, noch nicht entschieden, angezeigt wird ${vName(S.v)}`}, Bangkok 18.-20.
+Wetter: ${Object.entries(WX).map(([d, w]) => `${d}.1. ${w.s} ${w.lo}-${w.t}°`).join('; ')}
+Rubriken: ${rubs().map(r => r.n).join(', ')}
+Sammlung (id | Name | Ort | Rubrik | Vibe | Dauer | beste Zeit | Preis | offen | bei Regen | ab Unterkunft):
+${acts().map(a => [a.id, a.n, a.c, rub(a.r).n, a.own ? 'eigener Eintrag, noch ohne Infos' : a.vibe, a.dur, a.best || '', a.price || '', a.own ? '' : zt(a), a.rain ? 'ja' : 'nein', way(a)].join(' | ') + (S.note[a.id] ? ' | Notiz: ' + S.note[a.id] : '')).join('\n')}
+Kalender:
+${events().map(e => `${WD[wd(e.d)]} ${e.d}.1. ${e.k == 'stay' ? `bis ${e.e}.1. Unterkunft` : hm(e.h)} ${e.n}${e.k == 'act' ? ` (id ${e.a.id})` : ''}`).join('\n')}
+Planung (Punkt-id | Name | Zeit | Stand | Optionen):
+${pts().map(p => { const s = stOf(p); return [p.id, p.n + (p.v ? ` (nur Variante ${vName(p.v)})` : ''), p.d ? p.ty == 'stay' ? `${p.d}.-${p.e}.1.` : `${p.d}.1.` : 'ohne Datum', s.s == 'booked' ? 'gebucht: ' + pick(p).n : s.s == 'plan' ? 'vorgemerkt: ' + pick(p).n : 'offen', s.s == 'booked' ? '' : p.opt.map(o => `${o.n} (${o.k}, ${o.p} €${o.min ? ', ' + dur(o.min) : ''}; +${o.g || o.t}; -${o.b || ''}${o.f ? '; ' + o.f : ''})`).join(', ')].join(' | '); }).join('\n')}`; };
+
+// Werkzeuge: Claude ruft sie auf, ausgeführt werden sie hier in der App
+const str = (v, n = 200) => typeof v == 'string' ? v.trim().slice(0, n) : '', num = (v, lo, hi, d) => typeof v == 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
+const webUrl = u => { try { const x = new URL(u); return x.protocol == 'https:' ? x.href : ''; } catch { return ''; } };
+const mkAct = o => { const n = str(o.name, 60); if (!n || !CITY[o.ort]) return null; const known = o.zeiten_bekannt !== false && !o.immer_offen && typeof o.offen_von == 'number' && typeof o.offen_bis == 'number' && o.offen_bis > o.offen_von;
+  const B = Array.isArray(o.stosszeiten) ? o.stosszeiten : [], off = (Array.isArray(o.ruhetage) ? o.ruhetage : []).filter(d => d >= 0 && d < 7);
+  return { c: o.ort, rn: str(o.rubrik, 40) || 'Entdeckt', i: ICONS[o.symbol] ? o.symbol : 'star', n, vibe: str(o.vibe, 50) || 'Ohne Angabe', mood: str(o.stimmung, 400), crowd: str(o.crowd, 300), dur: str(o.dauer, 40), best: str(o.beste_zeit, 60), at: Math.round(num(o.start, 5, 23, 10) * 2) / 2, price: str(o.preis, 40), h: known ? [num(o.offen_von, 0, 24, 0), num(o.offen_bis, 0, 30, 24)] : null, hu: known || o.immer_offen === true ? 0 : 1, ...(off.length && { off }),
+    busy: Array.from({ length: 16 }, (_, i) => Math.round(num(B[i], 0, 10, 0))), tip: str(o.tipp, 300), warn: str(o.kritik, 300), dress: str(o.kleidung, 80), res: str(o.reservierung, 200), loud: str(o.lautstaerke, 20), rain: o.regen ? 1 : 0, rainT: str(o.regen_text, 120), bring: (Array.isArray(o.mitbringen) ? o.mitbringen : []).map(b => str(b, 40)).filter(Boolean).slice(0, 6), ki: 1 }; };
+// Standort zum Namen suchen (OpenStreetMap). Findet sich nichts in der Nähe, bleibt der Ort ohne Punkt auf der Karte statt mit einem falschen.
+const locate = async (n, c) => { try { const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(n + ', ' + CITY[c].n)}`, { signal: AbortSignal.timeout(6000) }), [x] = await r.json(), ll = x && [+(+x.lon).toFixed(5), +(+x.lat).toFixed(5)]; return ll && km(ll, CITY[c].ll) < 70 ? ll : null; } catch { return null; } };
+const COLS = ['mint', 'violet', 'brown', 'blue', 'orange', 'pink'];
+const putAct = async (a, old) => { const { rn, ...b } = a; let r = rubs().find(r => r.n.toLowerCase() == rn.toLowerCase()), ll = await locate(a.n, a.c);
+  if (old) { const o = S.acts.find(x => x.id == old); if (!o) return null; Object.assign(o, b, { own: 0, n: o.n, ...(ll && { ll }) }); save(); return old; }
+  const had = acts().find(x => x.c == a.c && x.n.toLowerCase() == a.n.toLowerCase()); if (had) return had.id;
+  if (!r) S.rub.push(r = { id: 'r' + Date.now(), n: rn, i: a.i, c: COLS[S.rub.length % COLS.length], ki: 1 });
+  const id = 'k' + Date.now() + Math.floor(Math.random() * 1e3); S.acts.push({ ...b, id, r: r.id, ...(ll && { ll }) }); save(); return id; };
+const TOOLS = {
+  orte_zeigen: async (x, out) => { const L = (Array.isArray(x.orte) ? x.orte : []).slice(0, 5).map(o => [mkAct(o || {}), str(o?.ergaenzt_id, 40)]).filter(([a]) => a); if (!L.length) throw 'Kein gültiger Ort übergeben.'; const res = [];
+    for (const [a, old] of L) { const own = old && S.acts.find(y => y.id == old && y.own), card = { k: 'act', a }; if (old && !own) { res.push(`${a.n}: ${old} ist kein eigener Eintrag ohne Infos, nichts geändert.`); continue; } if (own) card.old = old;
+      if (x.direkt === true) { card.id = await putAct(a, own && old); res.push(`${a.n}: ${own ? 'ergänzt' : 'in die Sammlung aufgenommen'}, id ${card.id}${act(card.id)?.ll ? '' : ', Standort nicht gefunden, daher nicht auf der Karte'}`); } else res.push(`${a.n}: wird als Karte gezeigt, noch nicht hinzugefügt. Lukas entscheidet per Tipp.`); out.push(card); } return res.join('\n'); },
+  kalender_eintragen: (x, out) => { const a = act(x.aktivitaet_id), d = Math.round(num(x.tag, 0, 99, 0)), h = Math.round(num(x.stunde, 0, 23.75, 99) * 4) / 4; if (!a) throw 'Diese Aktivität ist nicht in der Sammlung. Zuerst mit orte_zeigen hinzufügen lassen.'; if (d < TODAY || d > LAST) throw `Der Tag muss zwischen ${TODAY} und ${LAST} liegen.`; if (h > 24) throw 'Die Uhrzeit fehlt.';
+    const no = d == TODAY && h < NOW ? 'Diese Uhrzeit ist heute schon vorbei.' : cityOn(d) != a.c ? `Am ${d}. ist Lukas in ${CITY[cityOn(d)].n}, der Ort liegt in ${CITY[a.c].n}.` : !openOn(a, d) ? 'An diesem Wochentag ist dort geschlossen.' : a.h && (h < a.h[0] || h >= a.h[1]) ? `Offen ist nur ${hm(a.h[0])} bis ${hm(a.h[1])} Uhr.` : ''; if (no && !x.trotzdem) throw no + ' Nicht eingetragen.';
+    const was = S.ev.find(e => e.a == a.id), clash = events().filter(e => e.d == d && e.k != 'stay' && e.id != 'a-' + a.id && Math.abs(e.h - h) < 2); S.ev = S.ev.filter(e => e.a != a.id); S.ev.push({ a: a.id, d, h }); save(); out.push({ k: 'ev', id: a.id, d, h, was: was || null }); return `Eingetragen: ${a.n}, ${d}. Januar, ${hm(h)} Uhr.${clash.length ? ` Achtung, nah dran: ${clash.map(e => `${e.n} um ${hm(e.h)}`).join(', ')}.` : ''}`; },
+  kalender_entfernen: (x, out) => { const was = S.ev.find(e => e.a == x.aktivitaet_id); if (!was) throw 'Diese Aktivität steht nicht im Kalender.'; S.ev = S.ev.filter(e => e != was); save(); out.push({ k: 'ev', id: was.a, was, gone: 1 }); return 'Entfernt, bleibt in der Sammlung.'; },
+  optionen_zeigen: (x, out) => { const p = pt(x.punkt_id); if (!p || !/^(stay|move)$/.test(p.ty)) throw 'Diesen Punkt gibt es nicht, oder er nimmt keine Optionen auf.'; if (booked(p)) throw 'Hier ist schon etwas gebucht.'; const mv = p.ty == 'move';
+    const ok = (Array.isArray(x.optionen) ? x.optionen : []).slice(0, 4).map(o => { const url = webUrl(o?.link), n = str(o?.name, 60), pr = num(o?.preis_eur, 0, 99999, null), min = Math.round(num(o?.minuten, 1, 9999, 0)); if (!n || !url || pr == null || (mv && !min)) return 0; const T = t => /^\d{1,2}:\d{2}$/.test(t) ? t : '';
+      return { n, k: str(o.art, 20) || (mv ? 'Transport' : 'Unterkunft'), p: Math.round(pr), t: str(o.kurz, 80), g: str(o.vorteil, 140), b: str(o.nachteil, 140), ...(o.storno && { f: str(o.storno, 80) }), url, ...(mv && { min, dep: T(o.abfahrt) || 'offen', arr: T(o.ankunft) || 'offen', i: [[/flug/i, 'plane'], [/zug/i, 'train-front'], [/fähr|boot|schiff/i, 'ship'], [/roller|rad/i, 'bike'], [/auto|taxi/i, 'car']].find(([r]) => r.test(o.art))?.[1] || 'bus' }) }; }).filter(Boolean);
+    if (!ok.length) throw 'Keine gültige Option. Nötig sind Name, Preis, https-Link und bei Transport die Reisezeit.'; ok.forEach(o => out.push({ k: 'opt', p: p.id, o })); return `${ok.length} von ${x.optionen.length} Optionen werden als Karten gezeigt, noch nicht in der Planung. Lukas entscheidet per Tipp.`; },
+  knopf_zeigen: (x, out) => { const z = x.ziel, id = str(x.id, 40), t = str(x.text, 40) || 'Ansehen'; const to = z == 'aktivitaet' && act(id) ? 'act' : z == 'planung' && id == 'fork' && !S.dec ? 'gofork' : z == 'planung' && pt(id) ? 'goplan' : z == 'seite' && TABN[id] ? 'gotab' : 0; if (!to) throw 'Dieses Ziel gibt es nicht.'; out.push({ k: 'go', to, id, t }); return 'Knopf wird gezeigt.'; },
+};
+
+// Anzeige
+const md = t => esc(t.trim()).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^#+\s*/gm, '').replace(/^[-*] /gm, '• ');
+const srcs = B => { const M = new Map(); B.forEach(b => (b.citations || []).forEach(c => { const u = webUrl(c.url); u && M.set(u, c.title || u); })); return [...M].slice(0, 6); };
+const cardHtml = (c, i, j) => { const at = `${i}|${j}`, row = (col, icn, h, s, x) => `<div class="ccard"><div class="row"><span class="ic ${col}">${ic(icn)}</span><span class="grow"><h3>${h}</h3><span class="sub">${s}</span></span></div>${x}</div>`, b = (d, t, cl = 'soft') => `<button class="btn sm ${cl}" data-do="${d}" data-id="${at}">${t}</button>`;
+  if (c.k == 'act') { const a = c.a, in_ = c.id && act(c.id); return row(rubs().find(r => r.n.toLowerCase() == a.rn.toLowerCase())?.c || 'mint', a.i, esc(a.n), `${esc(a.vibe)}, ${CITY[a.c].n}`, `<p>${esc(a.mood)}</p><p class="sub">${[a.price, a.dur, a.hu ? 'Zeiten nicht gefunden' : a.h ? `${hm(a.h[0])} bis ${hm(a.h[1])} Uhr` : 'Immer offen'].filter(Boolean).map(esc).join(' · ')}</p><div class="acts">${in_ ? `<button class="btn sm soft" data-do="act" data-id="${esc(c.id)}">${ic('check')}Gesammelt</button>${c.old ? '' : b('crem', 'Entfernen', 'gray')}` : b('cadd', c.busy ? 'Moment' : ic('plus') + 'Hinzufügen')}${in_ ? '' : `<a class="btn sm gray" target="_blank" rel="noopener" href="${gmaps(a)}">Google Maps</a>`}</div>`); }
+  if (c.k == 'ev') { const a = act(c.id); return a ? row(rub(a.r).c, a.i, esc(a.n), c.undone ? 'Rückgängig gemacht' : c.gone ? 'Aus dem Kalender genommen' : `${WL[wd(c.d)]}, ${c.d}. Januar, ${hm(c.h)} Uhr`, c.undone ? '' : `<div class="acts">${c.gone ? '' : `<button class="btn sm soft" data-do="ev" data-id="a-${esc(c.id)}">${ic('check')}Eingetragen</button>`}${b('cundo', 'Rückgängig', 'gray')}</div>`) : ''; }
+  if (c.k == 'opt') { const o = c.o, p = pt(c.p); return p ? row(p.ty == 'stay' ? 'indigo' : 'blue', o.i || 'bed-double', esc(o.n), `${esc(o.k)}, ${eur(o.p)}${o.min ? ', ' + dur(o.min) : ''}`, `<p>${esc(o.g)}</p><p class="sub">Haken: ${esc(o.b)}</p><div class="acts">${c.in ? `<button class="btn sm soft" data-do="goplan" data-id="${esc(c.p)}">${ic('check')}In Planung</button>` : b('cadd', ic('plus') + 'Zur Planung')}<a class="btn sm gray" target="_blank" rel="noopener" href="${esc(webUrl(o.url))}">${esc(new URL(o.url).hostname.replace(/^www\./, ''))}</a></div>`) : ''; }
+  return `<button class="btn sm soft" style="align-self:flex-start" data-do="${c.to}" data-id="${esc(c.id)}">${esc(c.t)}</button>`; };
+const msgHtml = (m, i) => m.me ? `<div class="msg mine">${esc(m.t)}</div>` : m.cut ? '<p class="ctx">Ab hier ohne den älteren Verlauf</p>' : m.err ? `<div class="msg bad">${esc(m.err)}${m.re ? `<button class="btn sm soft" data-do="cretry">Noch einmal versuchen</button>` : ''}</div>`
+  : `${m.t ? `<div class="msg">${md(m.t)}${m.src?.length ? `<div class="srcs">${m.src.map(([u, t]) => `<a target="_blank" rel="noopener" href="${esc(u)}" title="${esc(t)}">${esc(new URL(u).hostname.replace(/^www\./, ''))}</a>`).join('')}</div>` : ''}</div>` : ''}${(m.cards || []).map((c, j) => cardHtml(c, i, j)).join('')}`;
+const logHtml = () => `${C.v.length ? `<button class="link" style="align-self:center" data-do="cnew" ${busy ? 'disabled' : ''}>Neuer Chat</button>` : `<div class="msg">Womit kann ich helfen?</div>`}${C.v.map(msgHtml).join('')}${busy ? `<div class="msg dots" role="status" aria-label="Claude arbeitet"><i></i><i></i><i></i>${busy.s ? `<span class="sub">${esc(busy.s)}</span>` : ''}</div>` : ''}<p class="ctx">Ich sehe gerade: ${esc(ctx.l)}</p>`;
+let lt = 0;
+const logDraw = force => { if (stack.at(-1)?.f != chatSheet || !$('#log')) return; if (!force) { if (!lt) lt = setTimeout(() => { lt = 0; logDraw(1); }, 60); return; } const b = $('#sh-b'), end = b.scrollHeight - b.scrollTop - b.clientHeight < 90; $('#log').innerHTML = logHtml(); if (end) b.scrollTop = 1e6; const s = $('#send'); if (s) s.disabled = !!busy; const q = $('#chips'); if (q) q.hidden = !!busy; };
+const chatSheet = () => !CHATAPI.on ? { t: 'Chat', b: '<div class="card"><h3>Gleich geht es los</h3><p class="sub" style="margin-top:4px">Der Chat wird gerade eingerichtet.</p></div>' }
+  : !CHATAPI.in ? { t: 'Chat', b: `<form id="loginform"><div class="card"><h3>Anmelden</h3><p class="sub" style="margin:4px 0 14px">Nur einmal je Gerät. Danach bleibt der Chat 90 Tage offen.</p><input type="text" name="username" autocomplete="username" value="Reise" hidden><input id="cp" type="password" autocomplete="current-password" aria-label="Passwort" placeholder="Dein App-Passwort" style="background:var(--fill)"><p id="cperr" role="alert" style="color:var(--red);margin-top:10px" hidden></p></div><button class="btn" id="cpgo">Anmelden</button></form>` }
+  : { t: 'Chat', tall: 1, b: `<div id="log">${logHtml()}</div>`, foot: `<form id="chatform"><div class="chips" id="chips" ${busy ? 'hidden' : ''}>${ctx.q.map((q, i) => `<button type="button" class="chip" data-do="q" data-id="${i}">${esc(q)}</button>`).join('')}</div><div class="row"><input id="ci" aria-label="Nachricht" placeholder="Frag etwas" autocomplete="off" maxlength="2000" enterkeyhint="send" value="${esc(S.draft)}"><button id="send" class="round" aria-label="Senden" ${busy ? 'disabled' : ''}>${ic('arrow-up')}</button></div></form>`, after: () => $('#sh-b').scrollTop = 1e6 };
+let pendingAsk = '';
+const openChat = (id, ask) => { ctx = chatCtx(id); sheet(chatSheet); if (ask) CHATAPI.in ? chatSend(ask) : pendingAsk = ask; };
+const chatSend = async t => {
+  if (busy || !CHATAPI.in) return; busy = { s: '' };
+  C.v = C.v.filter(m => !m.err); if (C.tok > LANG && C.m.length) { C.m = []; C.st = ''; C.tok = 0; C.v.push({ cut: 1 }); } C.v.push({ me: 1, t });
+  const m0 = C.m.length, st0 = C.st, st = tripText(), c = C; C.m.push({ role: 'user', content: [...(st != C.st ? [{ type: 'text', text: `<reisedaten>\n${st}\n</reisedaten>` }] : []), { type: 'text', text: `<ansicht>${JSON.stringify(ctx.d)}</ansicht>\n${t}` }] }); C.st = st;
+  logDraw(1); $('#sh-b').scrollTop = 1e6;
+  try {
+    for (let n = 0; ; n++) {
+      if (n > 7) throw Object.assign(new Error('Das war zu viel auf einmal. Frag bitte etwas genauer.'), { re: 0 });
+      const it = { t: '', cards: [] }; let shown = false;
+      const show = B => { it.t = B.filter(b => b?.type == 'text').map(b => b.text).join(''); it.src = srcs(B.filter(Boolean)); if (it.t && !shown) { c.v.push(it); shown = true; } const l = B.at(-1); busy.s = l?.type == 'server_tool_use' ? 'Ich suche im Web' : l?.type == 'tool_use' ? 'Ich stelle es zusammen' : ''; logDraw(); };
+      const r = await CHATAPI.run(c.m, show);
+      if (r.stop == 'refusal') throw Object.assign(new Error('Darauf kann ich nicht antworten. Formulier es bitte anders.'), { re: 0 });
+      if (!r.content.length) throw Object.assign(new Error('Es kam keine Antwort. Versuch es noch einmal.'), { re: 1 });
+      if (r.stop == 'max_tokens') { if (shown) it.t += ' …'; if (r.content.some(b => b.type == 'tool_use') || !it.t) throw Object.assign(new Error('Die Antwort wurde zu lang. Frag bitte etwas genauer.'), { re: 0 }); }
+      c.tok = r.tok; c.m.push({ role: 'assistant', content: r.content });
+      if (r.stop == 'pause_turn') continue; if (r.stop != 'tool_use') break;
+      const res = []; for (const b of r.content.filter(b => b.type == 'tool_use')) { let x, bad = false; try { if (r.bad.has(b.id)) throw 'Die Eingabe war unvollständig. Bitte noch einmal.'; if (!Object.hasOwn(TOOLS, b.name)) throw 'Dieses Werkzeug gibt es nicht.'; x = await TOOLS[b.name](b.input, it.cards); } catch (e) { bad = true; x = typeof e == 'string' ? e : 'Das hat nicht geklappt.'; } res.push({ type: 'tool_result', tool_use_id: b.id, content: x, ...(bad && { is_error: true }) }); }
+      if (it.cards.length && !shown) c.v.push(it); c.m.push({ role: 'user', content: res }); busy.s = ''; render(); logDraw(1);
+    }
+  } catch (e) { c.m.length = m0; c.st = st0; c.v.push({ err: e.message || 'Da ist etwas schiefgegangen.', re: e.re ?? (e.code != 'abgemeldet' && !/^(limit|guthaben|einricht|schluess)/.test(e.code || '')), q: t }); }
+  busy = null; chatSave(); render(); if (!CHATAPI.in) { pendingAsk = t; c.v.splice(c.v.findLastIndex(m => m.me), 2); chatSave(); if (stack.at(-1)?.f == chatSheet) sheet(chatSheet, 0); } else logDraw(1);
+};
+const cardAt = id => { const [i, j] = id.split('|'); return C.v[i]?.cards?.[j]; };
+// Vom Chat ergänzte Optionen gehören zu den festen Punkten der Beispielreise
+for (const [id, L] of Object.entries(S.xo || {})) PTS.find(p => p.id == id)?.opt.push(...L);
 
 // ---------- Aktionen ----------
 let tab = 'heute';
@@ -305,7 +384,7 @@ const A = {
   tab: id => { if (tab == id) { if (id == 'heute') A.day(TODAY); else if (id == 'kalender') A.caltoday(); else $('#v-' + id).scrollTo?.({ top: 0, behavior: smooth() }); } else go(id); },
   day: id => { const p = $('#pager'); p.scrollTo({ left: (id - TODAY) * p.clientWidth, behavior: smooth() }); },
   close, back: goBack, trips: () => sheet(tripSheet), soon: () => toast('Im Entwurf ist nur Thailand 2027 gefüllt'),
-  reset: () => { S = fresh(); selPin = null; if (MAP) { MAP.stop(); MAP.city = null; } day = TODAY; calDay = TODAY; openMore.clear(); packed.clear(); close(); done('Alles wieder wie am Anfang'); },
+  reset: () => { S = fresh(); selPin = null; if (MAP) { MAP.stop(); MAP.city = null; } day = TODAY; calDay = TODAY; openMore.clear(); packed.clear(); C = chatNew(); chatSave(); save(); if (PTS.some(p => p.opt.some(o => o.url))) return location.reload(); close(); done('Alles wieder wie am Anfang'); },
   calv: k => { S.cv = k; save(); render(); }, calopen: d => { calDay = +d; S.cv = 'd'; save(); render(); },
   cald: d => { const C = $('#cols'); Math.abs(d - calDay) > 7 ? (calDay = +d, render()) : C.scrollTo({ left: (d - D0) * C.clientWidth, behavior: smooth() }); },
   caltoday: () => { calDay = TODAY; render(); const h = $('#hours'); if (h) h.scrollTop = 7.25 * HH; },
@@ -317,9 +396,7 @@ const A = {
   newrub: () => { nr = { m: 'ki', i: 'star', c: 'violet', n: '' }; sheet(rubSheet); }, nrm: k => { nr.m = k; again(); }, nri: i => { nr.i = i; again(); }, nrc: c => { nr.c = c; again(); }, nrt: t => { nr.n = t; A.nrgo(); },
   nrgo: () => { const n = (nr.n || '').trim(); if (!n) { $('#rn').focus(); return toast('Schreib kurz, worum es geht'); }
     if (nr.m == 'me') { S.rub.push({ id: 'r' + Date.now(), n, i: nr.i, c: nr.c }); close(); return done(`„${n}“ angelegt`); }
-    const k = Object.keys(POOL).find(k => POOL[k].k.test(n)); A.idea(k || 'ruhe', !k && n); },
-  idea: (k, title) => { const P = POOL[k]; cand = { k, ...P, n: title || P.n, hit: !title, on: P.a.map(() => true), wait: 1 }; const c = cand; sheet(candSheet); setTimeout(() => { c.wait = 0; if (stack.at(-1)?.f == candSheet) sheet(candSheet, 0); }, 1100); },
-  candgo: () => { const L = cand.a.filter((a, i) => cand.on[i] && !act(a.id)); if (!cand.on.some(Boolean)) return toast('Wähl mindestens einen Ort aus'); if (!L.length) return toast('Das ist schon in deiner Sammlung'); let r = S.rub.find(r => r.n == cand.n); if (!r) S.rub.push(r = { id: 'r' + Date.now(), n: cand.n, i: cand.i, c: cand.c }); L.forEach(a => S.acts.push({ ...a, r: r.id })); Object.assign(S.f, { c: 'cnx', rain: 0, open: 0, free: 0 }); close(); save(); go('aktivitaeten'); requestAnimationFrame(() => $('#v-aktivitaeten').scrollTo({ top: 1e5, behavior: smooth() })); toast(L.length == 1 ? '1 Ort hinzugefügt' : L.length + ' Orte hinzugefügt'); },
+    close(); openChat('', `Such mir passende Orte für eine neue Rubrik „${n}“.`); },
   newact: r => { na = {}; sheet(newAct(r)); }, nac: c => { na.c = c; again(); },
   nago: r => { const n = (na.n || '').trim(); if (!n) { $('#an').focus(); return toast('Gib der Aktivität einen Namen'); } const c = na.c || (S.f.c == 'all' ? 'cnx' : S.f.c); S.acts.push({ id: 'x' + Date.now(), own: 1, c, r, i: rub(r).i, n, vibe: 'Eigener Eintrag', h: null, at: 10, dur: 'Ohne Dauer' }); if (S.f.c != 'all') S.f.c = c; close(); done(`„${n}“ hinzugefügt`); },
   mk: k => { S.mf = { k, r: '', rain: k == 'act' ? S.mf.rain : 0 }; selPin = null; done(); }, mr: r => { S.mf.r = S.mf.r == r ? '' : r; selPin = null; done(); }, mrain: () => { S.mf.rain = S.mf.rain ? 0 : 1; selPin = null; done(); },
@@ -333,14 +410,20 @@ const A = {
   unbook: id => { delete S.st[id]; close(); done('Buchung zurückgenommen'); },
   goplan: focusPt, gofork: () => focusPt('fork'), money: () => { mt = 'eur'; sheet(moneySheet); }, mt: k => { mt = k; again(); },
   newpt: () => sheet(ptSheet), ptgo: () => { const n = $('#pn').value.trim(); if (!n) { $('#pn').focus(); return toast('Schreib kurz, worum es geht'); } const id = 'o' + Date.now(); S.own.push({ id, ty: 'own', n, opt: [] }); close(); done(); focusPt(id); }, delpt: id => { S.own = S.own.filter(p => p.id != id); done('Punkt entfernt'); },
-  ask: id => openChat('pt:' + id), chat: id => openChat(id), q: i => { const q = chat.c.q[i]; say(q[0], q[1], q[2]); },
+  ask: id => openChat('pt:' + id), chat: id => openChat(id), q: i => chatSend(ctx.q[i]), fill: id => openChat('act:' + id, 'Ergänze die Infos zu diesem Ort'),
+  cnew: () => { if (busy) return; C = chatNew(); chatSave(); logDraw(1); }, cretry: () => { const e = C.v.at(-1); if (busy || !e?.q) return; C.v.splice(C.v.findLastIndex(m => m.me), 1); chatSend(e.q); },
+  gotab: t => { close(); go(t); },
+  cadd: async id => { const c = cardAt(id); if (!c || c.busy || (c.k == 'act' && act(c.id))) return; if (c.k == 'act') { c.busy = 1; logDraw(1); c.id = await putAct(c.a, c.old); delete c.busy; toast(act(c.id)?.ll ? 'In deiner Sammlung' : 'In deiner Sammlung, aber ohne Punkt auf der Karte'); } else { const p = pt(c.p); if (!p || c.in) return; c.busy = 1; const ll = p.ty == 'stay' ? await locate(c.o.n, p.c) : null, o = { ...c.o, ...(ll && { ll }) }; delete c.busy; c.in = 1; p.opt.push(o); ((S.xo ||= {})[p.id] ||= []).push(o); save(); toast('Als Option in der Planung'); } chatSave(); render(); logDraw(1); },
+  crem: id => { const c = cardAt(id), x = c?.id; if (!x) return; S.acts = S.acts.filter(a => a.id != x); S.ev = S.ev.filter(e => e.a != x); S.rub = S.rub.filter(r => !r.ki || r.n != c.a.rn || S.acts.some(a => a.r == r.id)); delete c.id; save(); chatSave(); render(); logDraw(1); },
+  cundo: id => { const c = cardAt(id); if (!c || c.undone) return; S.ev = S.ev.filter(e => e.a != c.id); if (c.was) S.ev.push(c.was); c.undone = 1; save(); chatSave(); render(); logDraw(1); },
 };
 document.addEventListener('pointerdown', e => { if (mOpen && !e.target.closest('#mplaces,#maptools')) { mOpen = false; mapTools(); } if ($('#aplaces.on') && !e.target.closest('#aplaces,[data-do=aplaces]')) aMenu(false); }, true);
 document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b && !b.disabled) A[b.dataset.do]?.(b.dataset.id ?? ''); });
 document.addEventListener('visibilitychange', () => { if (MAP && tab == 'karte') MAP.track(!document.hidden); });
-document.addEventListener('submit', e => { e.preventDefault(); const t = $('#ci').value.trim(); if (!t) return; S.draft = ''; save(); const q = chat.c.q.find(q => q[0].toLowerCase() == t.toLowerCase()); q ? say(...q) : say(t, 'Im Entwurf kann ich nur auf die Vorschläge unten antworten. Später beantworte ich hier alles, was du zu deiner Reise fragst.'); });
+document.addEventListener('submit', async e => { e.preventDefault(); if (e.target.id == 'loginform') { const p = $('#cp').value, b = $('#cpgo'); if (!p) return; b.disabled = true; try { await CHATAPI.login(p); sheet(chatSheet, 0); if (pendingAsk) { const t = pendingAsk; pendingAsk = ''; chatSend(t); } } catch (x) { b.disabled = false; const m = $('#cperr'); m.textContent = x.message; m.hidden = false; } return; }
+  if (e.target.id != 'chatform' || busy) return; const t = $('#ci').value.trim(); if (!t) return; S.draft = ''; save(); $('#ci').value = ''; chatSend(t); });
 document.addEventListener('input', e => { const t = e.target; if (t.dataset.note) { S.note[t.dataset.note] = t.value; save(); } else if (t.id == 'ci') { S.draft = t.value; save(); } else if (t.id == 'rn') nr.n = t.value; else if (t.id == 'an') na.n = t.value; });
-document.addEventListener('change', e => { const t = e.target; if (t.dataset.rem) { S.rem[t.dataset.rem] = t.checked; save(); } else if (t.dataset.ck) cand.on[t.dataset.ck] = t.checked; });
+document.addEventListener('change', e => { const t = e.target; if (t.dataset.rem) { S.rem[t.dataset.rem] = t.checked; save(); } });
 document.addEventListener('keydown', e => { if (e.key == 'Escape' && mOpen) A.mplaces(); else if (e.key == 'Escape' && $('#aplaces.on')) aMenu(false); else if (e.key == 'Escape' && stack.length) close(); else if (e.key == 'Enter' && e.target.id == 'rn') A.nrgo(); else if (tab == 'heute' && !stack.length && /^Arrow(Left|Right)$/.test(e.key)) A.day(Math.max(TODAY, Math.min(TODAY + 6, day + (e.key == 'ArrowRight' ? 1 : -1)))); });
 $('#shade').addEventListener('click', close);
 $('#chatbtn').innerHTML = ic('message-circle'); $('#chatbtn').addEventListener('click', () => openChat(tab == 'karte' && selPin?.startsWith('a-') ? 'act:' + selPin.slice(2) : ''));
