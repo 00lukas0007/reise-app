@@ -274,7 +274,9 @@ const ptSheet = () => ({ t: 'Eigener Punkt', b: `<label class="f" for="pn" style
 
 // ---------- Chat mit Claude ----------
 // C.m: Verlauf für Claude (wird nur verlängert, nie geändert). C.v: was man sieht. C.st: zuletzt geschickte Reisedaten.
-const CKEY = 'reise-chat-1', LANG = 6e4;
+const CKEY = 'reise-chat-1';
+// Ab wann der ältere Verlauf wegfällt: Er wird bei jeder Frage mitbezahlt, nach einer Pause sogar zum vollen Preis.
+const tooLong = () => C.tok > (Date.now() - (C.at || 0) > 30 * 6e4 ? 3e4 : 6e4);
 const chatNew = () => ({ m: [], v: [], st: '', tok: 0 });
 let C = chatNew(), ctx = null, busy = null;
 try { C = { ...C, ...JSON.parse(localStorage.getItem(CKEY) || '{}') }; } catch {}
@@ -349,7 +351,7 @@ let pendingAsk = '';
 const openChat = (id, ask) => { ctx = chatCtx(id); sheet(chatSheet); if (ask) CHATAPI.in ? chatSend(ask) : pendingAsk = ask; };
 const chatSend = async t => {
   if (busy || !CHATAPI.in) return; busy = { s: '' };
-  C.v = C.v.filter(m => !m.err); if (C.tok > LANG && C.m.length) { C.m = []; C.st = ''; C.tok = 0; C.v.push({ cut: 1 }); } C.v.push({ me: 1, t });
+  C.v = C.v.filter(m => !m.err); if (tooLong() && C.m.length) { C.m = []; C.st = ''; C.tok = 0; C.v.push({ cut: 1 }); } C.v.push({ me: 1, t });
   const m0 = C.m.length, st0 = C.st, st = tripText(), c = C; C.m.push({ role: 'user', content: [...(st != C.st ? [{ type: 'text', text: `<reisedaten>\n${st}\n</reisedaten>` }] : []), { type: 'text', text: `<ansicht>${JSON.stringify(ctx.d)}</ansicht>\n${t}` }] }); C.st = st;
   logDraw(1); $('#sh-b').scrollTop = 1e6;
   try {
@@ -367,7 +369,7 @@ const chatSend = async t => {
       if (it.cards.length && !shown) c.v.push(it); c.m.push({ role: 'user', content: res }); busy.s = ''; render(); logDraw(1);
     }
   } catch (e) { c.m.length = m0; c.st = st0; c.v.push({ err: e.message || 'Da ist etwas schiefgegangen.', re: e.re ?? (e.code != 'abgemeldet' && !/^(limit|guthaben|einricht|schluess)/.test(e.code || '')), q: t }); }
-  busy = null; chatSave(); render(); if (!CHATAPI.in) { pendingAsk = t; c.v.splice(c.v.findLastIndex(m => m.me), 2); chatSave(); if (stack.at(-1)?.f == chatSheet) sheet(chatSheet, 0); } else logDraw(1);
+  busy = null; c.at = Date.now(); chatSave(); render(); if (!CHATAPI.in) { pendingAsk = t; c.v.splice(c.v.findLastIndex(m => m.me), 2); chatSave(); if (stack.at(-1)?.f == chatSheet) sheet(chatSheet, 0); } else logDraw(1);
 };
 const cardAt = id => { const [i, j] = id.split('|'); return C.v[i]?.cards?.[j]; };
 // Vom Chat ergänzte Optionen gehören zu den festen Punkten der Beispielreise
